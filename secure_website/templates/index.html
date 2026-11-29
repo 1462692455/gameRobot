@@ -1,0 +1,1299 @@
+{% block doc -%}
+<!DOCTYPE html>
+<!-- 基础HTML文档结构，使用Flask模板继承语法 -->
+<html{% block html_attribs %}{% endblock html_attribs %}>
+{%- block html %}
+<head>
+{%- block head %}
+<!-- 页面标题，默认显示"安全测试助手" -->
+<title>{% block title %}安全测试助手{% endblock title %}</title>
+
+{%- block metas %}
+<!-- 移动端适配：设置视口宽度为设备宽度，初始缩放1.0 -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+{%- endblock metas %}
+
+{%- block styles %}
+<!-- 引入Bootstrap核心样式表（静态资源通过Flask的url_for生成路径） -->
+<link type="text/css" href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet" />
+<!-- 引入Bootstrap Table表格插件样式（用于数据包列表展示） -->
+<link type="text/css" href="{{ url_for('static', filename='css/bootstrap-table.min.css') }}" rel="stylesheet" />
+<!-- 引入网站/favicon图标 -->
+<link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+{%- endblock styles %}
+{%- endblock head %}
+</head>
+<!-- 页面主体，可自定义body属性 -->
+<body{% block body_attribs %}{% endblock body_attribs %}>
+{% block body -%}
+<!-- 模态框1：发送N次配置弹窗 -->
+<div id="sendNInputModal" class="modal fade" role="dialog">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title">请输入发送的持续时间和总次数</h4>
+            </div>
+            <div class="modal-body">
+                <form id="inputForm">
+                    <div class="form-group">
+                        <label for="timeInput">持续时间（秒）:</label>
+                        <input type="number" class="form-control" id="timeInput" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="countInput">发送总次数:</label>
+                        <input type="number" class="form-control" id="countInput" required>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" id="sendNSubmitBtn">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 模态框2：预发送列表间隔配置弹窗 -->
+<div id="sendplanAddModal" class="modal fade" role="dialog">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title">请输入发送此协议到发送下个协议的间隔时间</h4>
+            </div>
+            <div class="modal-body">
+                <form id="inputForm">
+                    <div class="form-group">
+                        <label for="timeInput2">间隔时间（毫秒）:</label>
+                        <!-- 输入框限制：数字、步长1、最小值0、默认值0 -->
+                        <input type="number" class="form-control" id="timeInput2" required type="number" step="1" min="0" value="0">
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" id="sendplanSubmitBtn">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% block navbar %}
+<!-- 页面导航栏：黑色主题，包含项目名称和首页链接 -->
+<div class="navbar navbar-inverse" role="navigation">
+    <div class="container-fluid">
+        <div class="navbar-header">
+            <a class="navbar-brand" href="/">安全测试助手</a>
+        </div>
+        <div class="navbar-collapse collapse">
+            <ul class="nav navbar-nav">
+                <li class="active"><a href="/">主页</a></li>
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock navbar %}
+
+{% block content -%}
+<!-- 第一行：筛选栏（项目/客户端/服务器/端口 + 下拉筛选） -->
+<div class="row clearfix">
+    <!-- 左侧8列：显示当前筛选条件（项目/客户端/服务器/端口） -->
+    <div class="col-md-8 column">
+        <ul class="breadcrumb">
+            <li><a href="/">首页</a></li>
+            <li class="active">&nbsp;&nbsp;&nbsp;项目:&nbsp;<B id ="filter_projectname"> {{project_name}} </B>&nbsp;&nbsp;&nbsp;&nbsp;客户端:&nbsp;<B id ="filter_clientip">{{filter_client}} </B>&nbsp;&nbsp;&nbsp;&nbsp;服务器:&nbsp;<B id ="filter_serverip">{{filter_server}} </B>&nbsp;&nbsp;&nbsp;&nbsp;端口:&nbsp;<B id ="filter_portlist">{{filter_port}} </B>
+        </ul>
+    </div>
+    <!-- 中间2列：地址过滤下拉框（客户端/服务器） -->
+    <div class="col-md-2 column">
+        <div class="dropdown" >
+            <button type="button" class="btn dropdown-toggle" id="filterdropdown" data-toggle="dropdown" style="min-width:100%;">地址过滤 (客户端 服务器)
+                <span class="caret"></span>
+            </button>
+            <ul class="dropdown-menu pull-left" role="menu" aria-labelledby="filterdropdown" id="filterdropdownmenu" >
+            </ul>
+        </div>
+    </div>
+    <!-- 右侧1列：端口选择下拉框 -->
+    <div class="col-md-1 column">
+        <div class="dropdown">
+            <button type="button" class="btn dropdown-toggle" id="portdropdown" data-toggle="dropdown" style="min-width:100%;"> 选 择 端 口
+                <span class="caret"></span>
+            </button>
+            <ul class="dropdown-menu pull-left" role="menu" aria-labelledby="portdropdown" id="portdropdownmenu">
+            </ul>
+        </div>
+    </div>
+    <!-- 最右侧1列：项目选择下拉框 -->
+    <div class="col-md-1 column">
+        <div class="dropdown">
+            <button type="button" class="btn dropdown-toggle" id="projectdropdown" data-toggle="dropdown" style="min-width:100%;"> 选 择 项 目
+                <span class="caret"></span>
+            </button>
+            <ul class="dropdown-menu pull-left" role="menu" aria-labelledby="projectdropdown" id="projectdropdownmenu">
+            </ul>
+        </div>
+    </div>
+</div>
+
+<!-- 第二行：核心功能区（左侧标签页列表 + 右侧协议详情） -->
+<div class="row clearfix">
+    <!-- 左侧6列：数据包列表标签页 -->
+    <div class="col-md-6 column">
+        <!-- 标签页切换：捕获列表/自动篡改列表/隐藏列表/已发送列表/预发送列表 -->
+        <ul class="nav nav-tabs" id="listTab">
+            <li class="nav-item">
+                <a class="nav-link active" data-toggle="tab" href="#home" id="home_tab">捕获列表</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" data-toggle="tab" href="#menu1" id="automodify_tab">自动篡改列表</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" data-toggle="tab" href="#menu2" id="hide_tab">隐藏列表</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" data-toggle="tab" href="#menu3" id="sended_tab">已发送列表</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" data-toggle="tab" href="#menu4" id="sendplan_tab">预发送列表</a>
+            </li>
+        </ul>
+
+        <!-- 标签页内容区域 -->
+        <div class="tab-content">
+            <!-- 1. 捕获列表（默认激活） -->
+            <div class="tab-pane active" id="home">
+                <!-- 捕获列表工具栏：捕获/隐藏/暂停/清空/捕获&保存/下载 + 仅显示上行包复选框 -->
+                <div id="toolbar" class="btn-group">
+                    <button id="btn_start" type="button" class="btn btn-default">
+                        <span class="glyphicon glyphicon-pushpin" aria-hidden="true"></span>捕获
+                    </button>
+                    <button id="btn_hide" type="button" class="btn btn-default">
+                        <span class="glyphicon glyphicon-eye-close" aria-hidden="true"></span>隐藏
+                    </button>
+                    <button id="btn_stop" type="button" class="btn btn-default">
+                        <span class="glyphicon glyphicon-stop" aria-hidden="true"></span>暂停
+                    </button>
+                    <button id="btn_clear" type="button" class="btn btn-default">
+                        <span class="glyphicon glyphicon-trash" aria-hidden="true"></span>清空
+                    </button>
+                    <button id="btn_startstore" type="button" class="btn btn-default">
+                        <span class="glyphicon glyphicon-import" aria-hidden="true"></span>捕获&保存
+                    </button>
+                    <button id="btn_download" type="button" class="btn btn-default" onclick="downloadFile()">
+                        <span class="glyphicon glyphicon-download" aria-hidden="true"></span>下载
+                    </button>
+                    &nbsp;&nbsp;
+                    <label>
+                        <input type="checkbox" id="check1"/>只显示上行包
+                    </label>
+                </div>
+                <!-- 捕获列表表格（通过Bootstrap Table渲染） -->
+                <table id="tb_netpackets"></table>
+            </div>
+
+            <!-- 2. 自动篡改列表 -->
+            <div class="tab-pane" id="menu1">
+                <div id="toolbar_automodify" class="btn-group">
+                    <button id="btn_clear_automodify" type="button" class="btn btn-default">
+                        <span class="glyphicon glyphicon-trash" aria-hidden="true"></span>清空
+                    </button>
+                    <button id="btn_update_automodify" type="button" class="btn btn-default">
+                        <span class="glyphicon glyphicon-cloud-upload" aria-hidden="true"></span>更新
+                    </button>
+                </div>
+                <table id="tb_netpackets_automodify"></table>
+            </div>
+
+            <!-- 3. 隐藏列表 -->
+            <div class="tab-pane" id="menu2">
+                <div id="toolbar_block" class="btn-group">
+                    <button id="btn_unblock" type="button" class="btn btn-default">
+                        <span class="glyphicon glyphicon-trash" aria-hidden="true"></span>解除隐藏
+                    </button>
+                    <button id="btn_block_clear" type="button" class="btn btn-default">
+                        <span class="glyphicon glyphicon-trash" aria-hidden="true"></span>清空
+                    </button>
+                </div>
+                <table id="tb_netpackets_block"></table>
+            </div>
+
+            <!-- 4. 已发送列表 -->
+            <div class="tab-pane" id="menu3">
+                <div id="toolbar_sended" class="btn-group">
+                    <button id="btn_sended_clear" type="button" class="btn btn-default">
+                        <span class="glyphicon glyphicon-trash" aria-hidden="true"></span>清空
+                    </button>
+                </div>
+                <table id="tb_netpackets_sended"></table>
+            </div>
+
+            <!-- 5. 预发送列表 -->
+            <div class="tab-pane" id="menu4">
+                <div id="toolbar_sendplan" class="btn-group">
+                    <button id="btn_update_sendplan" type="button" class="btn btn-default">
+                        <span class="glyphicon glyphicon-cloud-upload" aria-hidden="true"></span>更新
+                    </button>
+                    <button id="btn_delete_sendplan" type="button" class="btn btn-default">
+                        <span class="glyphicon glyphicon-trash" aria-hidden="true"></span>删除
+                    </button>
+                    <button id="btn_clear_sendplan" type="button" class="btn btn-default">
+                        <span class="glyphicon glyphicon-trash" aria-hidden="true"></span>清空
+                    </button>
+                    <button id="btn_send_sendplan" type="button" class="btn btn-default">
+                        <span class="glyphicon glyphicon-forward" aria-hidden="true"></span>全部发送
+                    </button>
+                </div>
+                <table id="tb_netpackets_sendplan"></table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右侧6列：协议详情操作区 -->
+    <div class="col-md-6 column">
+        <!-- 协议详情标签栏 -->
+        <ul class="nav nav-tabs d-flex justify-content-between">
+            <li class="active">
+                <a href="#">协议详情</a>
+            </li>
+            <!-- 注释掉的Git分支更新功能 -->
+            <!-- <li class="pull-right">
+                <div class="input-group" style="width:400px;">
+                    <input id="git_branch" type="text" class="form-control" placeholder="输入分支名">
+                    <span class="input-group-btn">
+                        <button id="update_git_restart" class="btn btn-default" type="button">协议更新&重启</button>
+                    </span>
+                </div>
+            </li> -->
+        </ul>
+
+        <!-- 协议详情工具栏：发送/发送n次/自动篡改/拦截上行/停止拦截/自动混淆/停止混淆/加入预发送 -->
+        <div id="detailtoolbar" class="btn-group">
+            <button id="btn_send" type="button" class="btn btn-default">
+                <span class="glyphicon glyphicon-play" aria-hidden="true"></span>发送
+            </button>
+            <button id="btn_send_n" type="button" class="btn btn-default">
+                <span class="glyphicon glyphicon-forward" aria-hidden="true"></span>发送n次
+            </button>
+            <button id="auto_modify" type="button" class="btn btn-default">
+                <span class="glyphicon glyphicon-edit" aria-hidden="true"></span>自动篡改
+            </button>
+            <button id="block_up" type="button" class="btn btn-default">
+                <span class="glyphicon glyphicon-open" aria-hidden="true"></span>拦截上行
+            </button>
+            <button id="close_block" type="button" class="btn btn-default">
+                <span class="glyphicon glyphicon-stop" aria-hidden="true"></span>停止拦截上行
+            </button>      
+            <button id="fuzz_attack" type="button" class="btn btn-default">
+                <span class="glyphicon glyphicon-export" aria-hidden="true"></span>自动发送混淆
+            </button>
+            <button id="fuzz_attack_stop" type="button" class="btn btn-default">
+                <span class="glyphicon glyphicon-stop" aria-hidden="true"></span>停止发送混淆
+            </button>
+            <button id="btn_sendplan_add" type="button" class="btn btn-default">
+                <span class="glyphicon glyphicon-cloud-upload" aria-hidden="true"></span>加入预发送列表
+            </button>
+            <!-- 注释掉的捕获流功能 -->
+            <!-- <button id="btn_startstore_bytes" type="button" class="btn btn-default pull-right">
+                <span class="glyphicon glyphicon-stop" aria-hidden="true"></span>捕获流(临时)
+            </button>         -->
+            
+            <!-- 协议详情文本域：显示/编辑协议内容（大字体、固定尺寸） -->
+            <div>
+                <textarea id="detail_area" style="width:900px; height:800px; font-size: 24px" title="协议内容"></textarea>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock content %}
+
+{% block scripts %}
+<!-- 引入前端核心JS库 -->
+<script type="text/javascript" src="{{ url_for('static', filename='js/jquery.min.js') }}"></script>
+<script type="text/javascript" src="{{ url_for('static', filename='js/bootstrap.min.js') }}"></script>
+<script type="text/javascript" src="{{ url_for('static', filename='js/bootstrap-table.min.js') }}"></script>
+
+<!-- Bootstrap Table中文本地化配置 -->
+<script type="text/javascript">
+(function ($) {
+    'use strict';
+
+    // 配置Bootstrap Table中文提示文本
+    $.fn.bootstrapTable.locales['zh-CN'] = {
+        formatLoadingMessage: function () {
+            return '正在努力地加载数据中，请稍候……';
+        },
+        formatRecordsPerPage: function (pageNumber) {
+            return '每页显示 ' + pageNumber + ' 条记录';
+        },
+        formatShowingRows: function (pageFrom, pageTo, totalRows) {
+            return '显示第 ' + pageFrom + ' 到第 ' + pageTo + ' 条记录，总共 ' + totalRows + ' 条记录';
+        },
+        formatSearch: function () {
+            return '搜索';
+        },
+        formatNoMatches: function () {
+            return '没有找到匹配的记录';
+        },
+        formatPaginationSwitch: function () {
+            return '隐藏/显示分页';
+        },
+        formatRefresh: function () {
+            return '刷新';
+        },
+        formatToggle: function () {
+            return '切换';
+        },
+        formatColumns: function () {
+            return '列';
+        },
+        formatExport: function () {
+            return '导出数据';
+        },
+        formatClearFilters: function () {
+            return '清空过滤';
+        }
+    };
+
+    // 将中文配置应用到Bootstrap Table默认设置
+    $.extend($.fn.bootstrapTable.defaults, $.fn.bootstrapTable.locales['zh-CN']);
+})(jQuery);
+</script>
+
+<!-- 核心业务逻辑JS -->
+<script type="text/javascript">
+$(function(){
+    // 初始化所有表格（捕获/自动篡改/隐藏/已发送/预发送）
+    var oTable = new TableInit();
+    oTable.Init();
+
+    var oTable_automodify = new TableInit_automodify();
+    oTable_automodify.Init();
+
+    var oTable_block = new TableInit_block();
+    oTable_block.Init();
+
+    var oTable_sended = new TableInit_sended();
+    oTable_sended.Init();
+
+    var oTable_sendplan = new TableInit_sendplan();
+    oTable_sendplan.Init();
+
+    // 刷新协议详情
+    detail_fresh();
+})
+
+// 全局变量：存储选中行的序号和类型
+var selectrow_index = 0; // 选中行的序号
+var selectrow_type = 1; // 选中行类型：1=捕获 2=自动篡改 3=隐藏 4=已发送 5=预发送
+var interval = null; // 定时器：用于捕获时定时刷新列表
+
+// 标签页切换事件：切换时刷新对应表格
+$('#home_tab').click(function(){
+    fresh();
+});
+$('#automodify_tab').click(function(){
+    $('#tb_netpackets_automodify').bootstrapTable('refresh', {silent: true});;
+});
+$('#hide_tab').click(function(){
+    $('#tb_netpackets_block').bootstrapTable('refresh', {silent: true});;
+});
+$('#sended_tab').click(function(){
+    $('#tb_netpackets_sended').bootstrapTable('refresh', {silent: true});;
+});
+$('#sendplan_tab').click(function(){
+    $('#tb_netpackets_sendplan').bootstrapTable('refresh', {silent: true});;
+});
+
+// 项目下拉框点击事件：加载项目列表
+$('#projectdropdown').click(function(){
+    $('#projectdropdownmenu').empty();
+    $.ajax({
+        type:"get",
+        dataType:"json",
+        contentType:"application/json;charset=utf-8",
+        url:"/projects",
+        success:function (data) {
+            for (var i = 0; i < data.length; i++) {
+                $('#projectdropdownmenu').append("<li role='presentation'><a role='menuitem' tabindex='-1' href='javascript:void(0)' onclick=\"set_project('" +data[i][0]+ "')\">" + data[i][1] + "</a></li>");
+            }
+        }
+    });
+});
+
+// 端口下拉框点击事件：加载端口列表
+$('#portdropdown').click(function(){
+    $('#portdropdownmenu').empty();
+    $.ajax({
+        type:"get",
+        dataType:"json",
+        contentType:"application/json;charset=utf-8",
+        url:"/ports",
+        success:function (data) {
+            for (var i = 0; i < data.length; i++) {
+                $('#portdropdownmenu').append("<li role='presentation'><a role='menuitem' tabindex='-1' href='javascript:void(0)' onclick=\"set_port('" +data[i]+ "')\">" + data[i] + "</a></li>");
+            }
+        }
+    });
+});
+
+// 地址过滤下拉框点击事件：加载过滤地址列表
+$('#filterdropdown').click(function(){
+    $('#filterdropdownmenu').empty();
+    $.ajax({
+        type:"get",
+        dataType:"json",
+        contentType:"application/json;charset=utf-8",
+        url:"/filters",
+        success:function (data) {
+            for (var i = 0; i < data.length; i++) {
+                $('#filterdropdownmenu').append("<li role='presentation'><a role='menuitem' tabindex='-1' href='javascript:void(0)' onclick=\"set_filters('" +data[i]+ "')\">" + data[i] + "</a></li>");
+            }
+        }
+    });
+});
+
+// 捕获按钮点击事件：启动数据包捕获
+$('#btn_start').click(function(){
+    $.ajax({
+        type:"get",
+        dataType:"json",
+        contentType:"application/json;charset=utf-8",
+        url:"/start",
+        success:function (data) {
+                if (data[0] == "no filter"){
+                    alert("未设置地址过滤!")
+                }
+                else if (data[0] == "no project")
+                {
+                    alert("未选择项目!")
+                }
+                else if (data[0] == "ok")
+                {
+                    // 清除原有定时器，设置1.5秒刷新一次捕获列表
+                    if (interval != null){
+                        clearInterval(interval);
+                    };
+                    interval = setInterval(fresh, 1500);
+                }
+        }
+    });
+});
+
+// Git分支更新&重启按钮点击事件（注释中保留）
+$('#update_git_restart').click(function () {
+    var gitbranch = $('#git_branch').val();
+    update_git_restart(gitbranch);
+})
+
+// 更新Git分支并重启应用
+function update_git_restart(gitbranch) {
+    $.ajax({
+        type: "post",
+        dataType: "json",
+        data: { proto_branch: gitbranch },
+        url: "/restart_app",
+        success: function (data) {
+            if (data[0] == "no git branch") {
+                alert("未设置git分支!")
+            }
+            else if (data[0] == "no project") {
+                alert("未选择项目!")
+            }
+            else if (data[0] == "ok") {
+                alert("网站开始协议更新&重启...")
+            }
+            else {
+                alert(data[0])
+            }
+        }
+    });
+}
+
+// 下载按钮：下载捕获的数据包为JSON文件
+function downloadFile() {
+    fetch('/download')
+        .then(response => {
+            if (response.ok) {
+                return response.blob();
+            } else {
+                return response.json().then(err => {
+                    throw new Error(err.error);
+                });
+            }
+        })
+        .then(blob => {
+            // 创建下载链接并触发下载
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = "record.json";
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+        })
+        .catch(error => {
+            alert(error.message); // 显示错误提示
+        });
+}
+
+// 捕获&保存按钮点击事件：启动捕获并保存数据包
+$('#btn_startstore').click(function(){
+    $.ajax({
+        type:"get",
+        dataType:"json",
+        contentType:"application/json;charset=utf-8",
+        url:"/startstore",
+        success:function (data) {
+                if (data[0] == "no filter"){
+                    alert("未设置地址过滤!")
+                }
+                else if (data[0] == "no project")
+                {
+                    alert("未选择项目!")
+                }
+                else if (data[0] == "ok")
+                {
+                    if (interval != null){
+                        clearInterval(interval);
+                    };
+                    interval = setInterval(fresh, 2000);
+                }
+        }
+    });
+});
+
+// 捕获流(临时)按钮点击事件（注释中保留）
+$('#btn_startstore_bytes').click(function(){
+    $.ajax({
+        type:"get",
+        dataType:"json",
+        contentType:"application/json;charset=utf-8",
+        url:"/startstore_bytes",
+        success:function (data) {
+                if (data[0] == "no filter"){
+                    alert("未设置地址过滤!")
+                }
+                else if (data[0] == "no project")
+                {
+                    alert("未选择项目!")
+                }
+                else if (data[0] == "ok")
+                {
+                }
+        }
+    });
+});
+
+// 暂停按钮点击事件：停止捕获并清除定时器
+$('#btn_stop').click(function(){
+    clearInterval(interval);
+    $.ajax({
+        type:"get",
+        dataType:"json",
+        contentType:"application/json;charset=utf-8",
+        url:"/stop",
+        success:function (data) {
+                if (data[0] == "no filter"){
+                    alert("未设置地址过滤!")
+                }
+                else if (data[0] == "no project")
+                {
+                    alert("未选择项目!")
+                }
+                else if (data[0] == "ok")
+                {
+
+                }
+        }
+    });
+});
+
+// 清空按钮点击事件：清空捕获列表
+$('#btn_clear').click(function(){
+    $.ajax({
+        type:"get",
+        dataType:"json",
+        contentType:"application/json;charset=utf-8",
+        url:"/clear",
+        success:function (data) {
+                fresh();
+        }
+    });
+});
+
+// 隐藏按钮点击事件：将选中的捕获包加入隐藏列表
+$('#btn_hide').click(function () {
+    if (selectrow_index != 0 && selectrow_type == 1 ) {
+        $.ajax({
+            type: "get",
+            dataType: "json",
+            contentType: "application/json;charset=utf-8",
+            url: "/hidepacket?index=" + selectrow_index + "&type=" + selectrow_type,
+            success: function (data) {
+                fresh();
+            }
+        });
+    }
+})
+
+// 解除隐藏按钮点击事件：将选中的隐藏包恢复到捕获列表
+$('#btn_unblock').click(function () {
+    if (selectrow_index != 0 && selectrow_type == 3 ) {
+        $.ajax({
+            type: "get",
+            dataType: "json",
+            contentType: "application/json;charset=utf-8",
+            url: "/unhidepacket?index=" + selectrow_index + "&type=" + selectrow_type,
+            success: function (data) {
+                $('#tb_netpackets_block').bootstrapTable('refresh', {silent: true});
+            }
+        });
+    }
+})
+
+// 删除预发送包按钮点击事件：删除选中的预发送包
+$('#btn_delete_sendplan').click(function () {
+    if (selectrow_index != 0 && selectrow_type == 5 ) {
+        $.ajax({
+            type: "get",
+            dataType: "json",
+            contentType: "application/json;charset=utf-8",
+            url: "/delete_sendplan?index=" + selectrow_index + "&type=" + selectrow_type,
+            success: function (data) {
+                $('#tb_netpackets_sendplan').bootstrapTable('refresh', {silent: true});
+            }
+        });
+    }
+})
+
+// 清空隐藏列表按钮点击事件
+$('#btn_block_clear').click(function () {
+    $.ajax({
+        type: "get",
+        dataType: "json",
+        contentType: "application/json;charset=utf-8",
+        url: "/hidepacket_clear",
+        success: function (data) {
+            $('#tb_netpackets_block').bootstrapTable('refresh', {silent: true});
+        }
+    });
+})
+
+// 清空自动篡改列表按钮点击事件
+$('#btn_clear_automodify').click(function () {
+    $.ajax({
+        type: "get",
+        dataType: "json",
+        contentType: "application/json;charset=utf-8",
+        url: "/automodify_clear",
+        success: function (data) {
+            $('#tb_netpackets_automodify').bootstrapTable('refresh', {silent: true});
+        }
+    });
+})
+
+// 清空已发送列表按钮点击事件
+$('#btn_sended_clear').click(function () {
+    $.ajax({
+        type: "get",
+        dataType: "json",
+        contentType: "application/json;charset=utf-8",
+        url: "/sended_clear",
+        success: function (data) {
+            $('#tb_netpackets_sended').bootstrapTable('refresh', {silent: true});
+        }
+    });
+})
+
+// 清空预发送列表按钮点击事件
+$('#btn_clear_sendplan').click(function () {
+    $.ajax({
+        type: "get",
+        dataType: "json",
+        contentType: "application/json;charset=utf-8",
+        url: "/sendplan_clear",
+        success: function (data) {
+            $('#tb_netpackets_sendplan').bootstrapTable('refresh', {silent: true});
+        }
+    });
+})
+
+// 全部发送预发送列表按钮点击事件
+$('#btn_send_sendplan').click(function () {
+    $.ajax({
+        type: "get",
+        dataType: "json",
+        contentType: "application/json;charset=utf-8",
+        url: "/sendplan_sendall",
+        success: function (data) {
+            $('#tb_netpackets_sendplan').bootstrapTable('refresh', {silent: true});
+        }
+    });
+})
+
+// 发送按钮点击事件：发送当前选中的协议包
+$('#btn_send').click(function () {
+    var textarea = $('#detail_area').val();
+    $.ajax({
+        type: "post",
+        dataType: "json",
+        data:textarea,
+        contentType: "application/json;charset=utf-8",
+        url: "/packet_send?index=" + selectrow_index + "&type=" + selectrow_type,
+        success: function (data) {
+
+        }
+    });
+})
+
+// 发送N次确定按钮点击事件：提交持续时间和次数并发送
+$('#sendNSubmitBtn').click(function () {
+    var time = $('#timeInput').val();
+    var count = $('#countInput').val();
+    var textarea = $('#detail_area').val();
+    $.ajax({
+        type: "post",
+        dataType: "json",
+        data:textarea,
+        contentType: "application/json;charset=utf-8",
+        url: "/packet_send_n?index=" + selectrow_index + "&type=" + selectrow_type + "&time=" + time + "&count=" + count,
+        success: function (data) {
+
+        }
+    });
+    $('#sendNInputModal').modal('hide');
+})
+
+// 预发送列表确定按钮点击事件：提交间隔时间并加入预发送列表
+$('#sendplanSubmitBtn').click(function () {
+    var time = $('#timeInput2').val();
+    time = time === '' ? 0 : time;
+    var textarea = $('#detail_area').val();
+    $.ajax({
+        type: "post",
+        dataType: "json",
+        data:textarea,
+        contentType: "application/json;charset=utf-8",
+        url: "/packet_sendplan_add?index=" + selectrow_index + "&type=" + selectrow_type + "&time=" + time,
+        success: function (data) {
+
+        }
+    });
+    $('#sendplanAddModal').modal('hide');
+})
+
+// 发送n次按钮点击事件：打开发送N次配置弹窗
+$('#btn_send_n').click(function () {
+    $('#sendNInputModal').modal('show');
+})
+
+// 加入预发送列表按钮点击事件：打开间隔配置弹窗
+$('#btn_sendplan_add').click(function () {
+    $('#sendplanAddModal').modal('show');
+})
+
+// 自动发送混淆按钮点击事件：启动模糊测试（fuzz attack）
+$('#fuzz_attack').click(function () {
+    $.ajax({
+        type: "get",
+        dataType: "json",
+        contentType: "application/json;charset=utf-8",
+        url: "/fuzz_attack?index=" + selectrow_index + "&type=" + selectrow_type,
+        success: function (data) {
+
+        }
+    });
+})
+
+// 停止发送混淆按钮点击事件：停止模糊测试
+$('#fuzz_attack_stop').click(function () {
+    $.ajax({
+        type: "get",
+        dataType: "json",
+        contentType: "application/json;charset=utf-8",
+        url: "/fuzz_attack_stop",
+        success: function (data) {
+            if (data[0] == "no filter"){
+                alert("未设置客户端和服务器过滤地址!")
+            }
+        }
+    });
+})
+
+// 拦截上行按钮点击事件：启动上行数据包拦截
+$('#block_up').click(function () {
+    $.ajax({
+        type: "get",
+        dataType: "json",
+        contentType: "application/json;charset=utf-8",
+        url: "/block_up",
+        success: function (data) {
+            if (data[0] == "no filter"){
+                alert("未设置客户端和服务器过滤地址!")
+            }
+        }
+    });
+})
+
+// 自动篡改按钮点击事件：将选中的包加入自动篡改列表
+$('#auto_modify').click(function () {
+    var textarea = $('#detail_area').val();
+    $.ajax({
+        type: "post",
+        dataType: "json",
+        data:textarea,
+        contentType: "application/json;charset=utf-8",
+        url: "/auto_modify?index=" + selectrow_index + "&type=" + selectrow_type,
+        success: function (data) {
+
+        }
+    });
+})
+
+// 更新自动篡改包按钮点击事件：更新选中的自动篡改包内容
+$('#btn_update_automodify').click(function () {
+    var textarea = $('#detail_area').val();
+    $.ajax({
+        type: "post",
+        dataType: "json",
+        data:textarea,
+        contentType: "application/json;charset=utf-8",
+        url: "/auto_update_modify?index=" + selectrow_index + "&type=" + selectrow_type,
+        success: function (data) {
+            $('#tb_netpackets_automodify').bootstrapTable('refresh', {silent: true});
+        }
+    });
+})
+
+// 更新预发送包按钮点击事件：更新选中的预发送包内容
+$('#btn_update_sendplan').click(function () {
+    var textarea = $('#detail_area').val();
+    $.ajax({
+        type: "post",
+        dataType: "json",
+        data:textarea,
+        contentType: "application/json;charset=utf-8",
+        url: "/update_sendplan?index=" + selectrow_index + "&type=" + selectrow_type,
+        success: function (data) {
+            $('#tb_netpackets_sendplan').bootstrapTable('refresh', {silent: true});
+        }
+    });
+})
+
+// 停止拦截上行按钮点击事件：停止上行数据包拦截
+$('#close_block').click(function () {
+    $.ajax({
+        type: "get",
+        dataType: "json",
+        contentType: "application/json;charset=utf-8",
+        url: "/close_block",
+        success: function (data) {
+            if (data[0] == "no filter"){
+                alert("未设置客户端和服务器过滤地址!")
+            }
+        }
+    });
+})
+
+// 捕获列表表格初始化配置
+var TableInit = function () {
+    var oTableInit = new Object();
+    oTableInit.Init = function () {
+        $('#tb_netpackets').bootstrapTable({
+            url: '/netpackets',          // 数据接口：获取捕获的数据包列表
+            method: 'get',               // 请求方式：GET
+            toolbar: '#toolbar',         // 绑定工具栏
+            striped: true,               // 开启行条纹样式
+            cache: true,                 // 开启缓存
+            pagination: false,           // 关闭分页
+            sidePagination: "client",    // 客户端分页
+            search: true,                // 开启搜索框
+            showColumns: true,           // 显示列选择按钮
+            showRefresh: true,           // 显示刷新按钮
+            clickToSelect: true,         // 点击行选中
+            height:800,                  // 表格高度
+            idField: "index",            // 主键字段：序号
+            uniqueId: "index",           // 唯一标识字段：序号
+            maintainSelected: true,      // 保持选中状态
+            // 表格列配置
+            columns: [{
+                field: 'index',
+                title: '序号'
+            }, {
+                field: 'id',
+                title: 'ID'
+            }, {
+                field: 'ip',
+                title: '服务器'
+            }, {
+                field: 'port',
+                title: '端口'
+            }, {
+                field: 'type',
+                title: '类型'
+            }, 
+            {
+                field: 'size',
+                title: '大小(B)'
+            },{
+                field: 'name',
+                title: '协议名'
+            },{
+                field: 'time',
+                title: '时间'
+            }
+            ],
+            // 行点击事件：选中行并刷新协议详情
+            onClickRow: function (row, tr) {
+                $(tr).addClass("success").siblings().removeClass("success");
+                selectrow_index = row.index;
+                selectrow_type = 1;
+                detail_fresh();
+            },
+            // 加载成功事件：滚动到表格底部
+            onLoadSuccess: function(data) {
+                $('#tb_netpackets').bootstrapTable('scrollTo', 'bottom');
+            }
+        })
+    };
+    return oTableInit;
+}
+
+// 刷新捕获列表
+function fresh() {
+    $('#tb_netpackets').bootstrapTable('refresh', {silent: true});
+}
+
+// 设置选中的项目（下拉框回调）
+function set_project(filter_project) {
+    $.ajax({
+        type: "post",
+        dataType: "json",
+        data: {project:filter_project},
+        url: "/set_project",
+        success: function (data) {
+            // 更新页面显示的项目名
+            $("#filter_projectname").text(data['projectname']);
+            // 清除定时器并刷新所有表格
+            if (interval != null){
+                clearInterval(interval);
+            };
+            $('#tb_netpackets').bootstrapTable('refresh', {silent: true});
+            $('#tb_netpackets_automodify').bootstrapTable('refresh', {silent: true});
+            $('#tb_netpackets_block').bootstrapTable('refresh', {silent: true});
+            $('#tb_netpackets_sended').bootstrapTable('refresh', {silent: true});
+            $('#tb_netpackets_sendplan').bootstrapTable('refresh', {silent: true});
+        }
+    });
+}
+
+// 设置选中的端口（下拉框回调）
+function set_port(filter_port) {
+    $.ajax({
+        type: "post",
+        dataType: "json",
+        data: {port:filter_port},
+        url: "/set_port",
+        success: function (data) {
+            // 更新页面显示的端口
+            $("#filter_portlist").text(data['ports']);
+            if (interval != null){
+                clearInterval(interval);
+            };
+            // 刷新所有表格
+            $('#tb_netpackets').bootstrapTable('refresh', {silent: true});
+            $('#tb_netpackets_automodify').bootstrapTable('refresh', {silent: true});
+            $('#tb_netpackets_block').bootstrapTable('refresh', {silent: true});
+            $('#tb_netpackets_sended').bootstrapTable('refresh', {silent: true});
+            $('#tb_netpackets_sendplan').bootstrapTable('refresh', {silent: true});
+        }
+    });
+}
+
+// 设置选中的过滤地址（下拉框回调）
+function set_filters(filter_cs) {
+    $.ajax({
+        type: "post",
+        dataType: "json",
+        data: {filters:filter_cs},
+        url: "/set_filters",
+        success: function (data) {
+            // 更新页面显示的客户端/服务器IP
+            $("#filter_clientip").text(data['clientip']);
+            $("#filter_serverip").text(data['serverip']);
+            if (interval != null){
+                clearInterval(interval);
+            };
+            // 刷新所有表格
+            $('#tb_netpackets').bootstrapTable('refresh', {silent: true});
+            $('#tb_netpackets_automodify').bootstrapTable('refresh', {silent: true});
+            $('#tb_netpackets_block').bootstrapTable('refresh', {silent: true});
+            $('#tb_netpackets_sended').bootstrapTable('refresh', {silent: true});
+            $('#tb_netpackets_sendplan').bootstrapTable('refresh', {silent: true});
+        }
+    });
+}
+
+// 刷新协议详情：根据选中的行加载协议内容
+function detail_fresh() {
+    $.ajax({
+        type: "get",
+        dataType: "text",
+        contentType: "application/json;charset=utf-8",
+        url: "/details?index=" + selectrow_index + "&type=" + selectrow_type,
+        success: function (data) {
+            // 如果是JSON格式，格式化显示；否则直接显示
+            if (data.substring(0,1) == "{" && data.substring(data.length - 1) == "}") {
+                $('#detail_area').val(JSON.stringify(JSON.parse(data), null, 4));
+            } else {
+                $('#detail_area').val(data);
+            }
+        }
+    });
+}
+
+// 自动篡改列表表格初始化配置
+var TableInit_automodify = function () {
+    var oTableInit = new Object();
+    oTableInit.Init = function () {
+        $('#tb_netpackets_automodify').bootstrapTable({
+            url: '/netpackets_automodify',
+            method: 'get',
+            toolbar: '#toolbar_automodify',
+            striped: true,
+            cache: true,
+            pagination: false,
+            sidePagination: "client",
+            search: true,
+            showColumns: true,
+            showRefresh: true,
+            clickToSelect: true,
+            height:800,
+            uniqueId: "index",
+            columns: [{
+                field: 'index',
+                title: '序号'
+            }, {
+                field: 'id',
+                title: 'ID'
+            }, {
+                field: 'ip',
+                title: '服务器'
+            },  {
+                field: 'port',
+                title: '端口'
+            }, {
+                field: 'type',
+                title: '类型'
+            },
+            {
+                field: 'size',
+                title: '大小(B)'
+            },{
+                field: 'name',
+                title: '协议名'
+            },{
+                field: 'time',
+                title: '时间'
+            }],
+            // 行点击事件：选中行并刷新协议详情
+            onClickRow: function (row, tr) {
+                $(tr).addClass("success").siblings().removeClass("success");
+                selectrow_index = row.index;
+                selectrow_type = 2;
+                detail_fresh();
+            }
+        })
+    };
+    return oTableInit;
+}
+
+// 隐藏列表表格初始化配置
+var TableInit_block = function () {
+    var oTableInit = new Object();
+    oTableInit.Init = function () {
+        $('#tb_netpackets_block').bootstrapTable({
+            url: '/netpackets_block',
+            method: 'get',
+            toolbar: '#toolbar_block',
+            striped: true,
+            cache: true,
+            pagination: false,
+            sidePagination: "client",
+            search: true,
+            showColumns: true,
+            showRefresh: true,
+            clickToSelect: true,
+            height:800,
+            uniqueId: "index",
+            columns: [{
+                field: 'index',
+                title: '序号'
+            }, {
+                field: 'id',
+                title: 'ID'
+            }, {
+                field: 'ip',
+                title: '服务器'
+            },  {
+                field: 'port',
+                title: '端口'
+            }, {
+                field: 'type',
+                title: '类型'
+            }, {
+                field: 'size',
+                title: '大小(B)'
+            }, {
+                field: 'name',
+                title: '协议名'
+            },{
+                field: 'time',
+                title: '时间'
+            }],
+            // 行点击事件：选中行并刷新协议详情
+            onClickRow: function (row, tr) {
+                $(tr).addClass("success").siblings().removeClass("success");
+                selectrow_index = row.index;
+                selectrow_type = 3;
+                detail_fresh();
+            }
+        })
+    };
+    return oTableInit;
+}
+
+// 已发送列表表格初始化配置
+var TableInit_sended = function () {
+    var oTableInit = new Object();
+    oTableInit.Init = function () {
+        $('#tb_netpackets_sended').bootstrapTable({
+            url: '/netpackets_sended',
+            method: 'get',
+            toolbar: '#toolbar_sended',
+            striped: true,
+            cache: true,
+            pagination: false,
+            sidePagination: "client",
+            search: true,
+            showColumns: true,
+            showRefresh: true,
+            clickToSelect: true,
+            height:800,
+            uniqueId: "index",
+            columns: [{
+                field: 'index',
+                title: '序号'
+            }, {
+                field: 'id',
+                title: 'ID'
+            }, {
+                field: 'ip',
+                title: '服务器'
+            },  {
+                field: 'port',
+                title: '端口'
+            }, {
+                field: 'type',
+                title: '类型'
+            },
+            {
+                field: 'size',
+                title: '大小(B)'
+            },{
+                field: 'name',
+                title: '协议名'
+            },{
+                field: 'time',
+                title: '时间'
+            }],
+            // 行点击事件：选中行并刷新协议详情
+            onClickRow: function (row, tr) {
+                $(tr).addClass("success").siblings().removeClass("success");
+                selectrow_index = row.index;
+                selectrow_type = 4;
+                detail_fresh();
+            }
+        })
+    };
+    return oTableInit;
+}
+
+// 预发送列表表格初始化配置
+var TableInit_sendplan = function () {
+    var oTableInit = new Object();
+    oTableInit.Init = function () {
+        $('#tb_netpackets_sendplan').bootstrapTable({
+            url: '/netpackets_sendplan',
+            method: 'get',
+            toolbar: '#toolbar_sendplan',
+            striped: true,
+            cache: true,
+            pagination: false,
+            sidePagination: "client",
+            search: true,
+            showColumns: true,
+            showRefresh: true,
+            clickToSelect: true,
+            height:800,
+            uniqueId: "index",
+            columns: [{
+                field: 'index',
+                title: '序号'
+            }, {
+                field: 'id',
+                title: 'ID'
+            }, {
+                field: 'ip',
+                title: '服务器'
+            },  {
+                field: 'port',
+                title: '端口'
+            }, {
+                field: 'type',
+                title: '类型'
+            },
+            {
+                field: 'size',
+                title: '大小(B)'
+            },{
+                field: 'name',
+                title: '协议名'
+            },{
+                field: 'wait_millisecond',
+                title: '间隔毫秒'
+            }],
+            // 行点击事件：选中行并刷新协议详情
+            onClickRow: function (row, tr) {
+                $(tr).addClass("success").siblings().removeClass("success");
+                selectrow_index = row.index;
+                selectrow_type = 5;
+                detail_fresh();
+            }
+        })
+    };
+    return oTableInit;
+}
+
+// 仅显示上行包复选框点击事件：过滤表格只显示上行包
+$('#check1').click(function () {
+    var flag = $("#check1").is(':checked');
+
+    if (flag) {
+        $('#tb_netpackets').bootstrapTable('filterBy', {type: "up"});
+    } else {
+        $('#tb_netpackets').bootstrapTable('filterBy');
+    }
+})
+
+// 默认显示捕获列表标签页
+$('#listTab a[href="#home"]').tab('show');
+</script>
+{% endblock scripts %}
+{%- endblock body %}
+</body>
+{%- endblock html %}
+</html>
+{% endblock doc -%}

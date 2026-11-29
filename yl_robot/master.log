@@ -1,0 +1,14 @@
+Traceback (most recent call last):
+  File "/Library/Frameworks/Python.framework/Versions/3.9/bin/locust", line 8, in <module>
+    sys.exit(main())
+  File "/Library/Frameworks/Python.framework/Versions/3.9/lib/python3.9/site-packages/locust/main.py", line 112, in main
+    docstring, _user_classes, shape_classes = load_locustfile(_locustfile)
+  File "/Library/Frameworks/Python.framework/Versions/3.9/lib/python3.9/site-packages/locust/util/load_locustfile.py", line 70, in load_locustfile
+    loader.exec_module(imported)
+  File "<frozen importlib._bootstrap_external>", line 850, in exec_module
+  File "<frozen importlib._bootstrap>", line 228, in _call_with_frames_removed
+  File "/Users/zong/AllGameRobot/yl_robot/locustfiles/branchServerThisWeekVersion.py", line 7, in <module>
+    from locustfiles.GameUser import GameUser
+  File "/Users/zong/AllGameRobot/yl_robot/locustfiles/GameUser.py", line 23, in <module>
+    from player import player
+ModuleNotFoundError: No module named 'player'

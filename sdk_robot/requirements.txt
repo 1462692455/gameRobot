@@ -1,0 +1,11 @@
+locust==2.31.6
+protobuf==5.28.0
+xxtea-py==1.0.3
+flask_bootstrap==3.3.7.1
+xxhash==3.5.0
+cffi==1.17.1
+urllib3==1.26.15
+faker==36.1.1
+cryptography==43.0.1
+pycryptodome==3.22.0
+pycryptodomex==3.22.0
